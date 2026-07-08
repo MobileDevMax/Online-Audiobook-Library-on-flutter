@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
+
+void main() => runApp(AudioLibraryApp());
+
+class AudioLibraryApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Online Audiobook Library',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: BookListScreen(),
+    );
+  }
+}
+
+class Book {
+  final String title;
+  final String author;
+  final String url; 
+
+  Book({required this.title, required this.author, required this.url});
+}
+
+class BookListScreen extends StatelessWidget {
+  final List<Book> books = [
+    Book(
+      title: 'Master and Margarita',
+      author: 'Mikhail Bulgakov',
+      url: 'https://example.com/audio1.mp3',
+    ),
+    Book(
+      title: 'Crime and Punishment',
+      author: 'Fyodor Dostoevsky',
+      url: 'https://example.com/audio2.mp3',
+    ),
+    // Add your audiobooks here
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Online Audiobook Library'),
+      ),
+      body: ListView.builder(
+        itemCount: books.length,
+        itemBuilder: (context, index) {
+          final book = books[index];
+          return ListTile(
+            title: Text(book.title),
+            subtitle: Text(book.author),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PlayerScreen(book: book),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class PlayerScreen extends StatefulWidget {
+  final Book book;
+
+  PlayerScreen({required this.book});
+
+  @override
+  _PlayerScreenState createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> {
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  bool isPlaying = false;
+  Duration totalDuration = Duration.zero;
+  Duration currentPosition = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _audioPlayer.onDurationChanged.listen((d) {
+      setState(() {
+        totalDuration = d;
+      });
+    });
+
+    _audioPlayer.onAudioPositionChanged.listen((p) {
+      setState(() {
+        currentPosition = p;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  void _play() async {
+    await _audioPlayer.play(widget.book.url);
+    setState(() {
+      isPlaying = true;
+    });
+  }
+
+  void _pause() async {
+    await _audioPlayer.pause();
+    setState(() {
+      isPlaying = false;
+    });
+  }
+
+  void _stop() async {
+    await _audioPlayer.stop();
+    setState(() {
+      isPlaying = false;
+      currentPosition = Duration.zero;
+    });
+  }
+
+  String _formatDuration(Duration d) {
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
+    final minutes = twoDigits(d.inMinutes.remainder(60));
+    final seconds = twoDigits(d.inSeconds.remainder(60));
+    return '$minutes:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.book.title),
+      ),
+      body: Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Text(
+              widget.book.author,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 40),
+            Slider(
+              min: 0,
+              max: totalDuration.inSeconds.toDouble(),
+              value: currentPosition.inSeconds.toDouble().clamp(0, totalDuration.inSeconds.toDouble()),
+              onChanged: (value) async {
+                await _audioPlayer.seek(Duration(seconds: value.toInt()));
+              },
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(_formatDuration(currentPosition)),
+                Text(_formatDuration(totalDuration)),
+              ],
+            ),
+            SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.play_arrow),
+                  iconSize: 48,
+                  onPressed: isPlaying ? null : _play,
+                ),
+                IconButton(
+                  icon: Icon(Icons.pause),
+                  iconSize: 48,
+                  onPressed: isPlaying ? _pause : null,
+                ),
+                IconButton(
+                  icon: Icon(Icons.stop),
+                  iconSize: 48,
+                  onPressed: _stop,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
